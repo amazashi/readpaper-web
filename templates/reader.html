@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        /* Markdown文章样式 - 手机端优化 */
+        .content-area {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.8;
+            color: #333;
+            font-size: 16px;
+        }
+        
+        .content-area h1 {
+            font-size: 22px;
+            font-weight: 600;
+            margin: 20px 0 15px 0;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #eee;
+            color: #2c3e50;
+        }
+        
+        .content-area h2 {
+            font-size: 20px;
+            font-weight: 600;
+            margin: 18px 0 12px 0;
+            color: #34495e;
+        }
+        
+        .content-area h3 {
+            font-size: 18px;
+            font-weight: 600;
+            margin: 15px 0 10px 0;
+            color: #34495e;
+        }
+        
+        .content-area p {
+            margin: 12px 0;
+            text-align: justify;
+            word-wrap: break-word;
+        }
+        
+        .content-area ul, .content-area ol {
+            margin: 12px 0;
+            padding-left: 25px;
+        }
+        
+        .content-area li {
+            margin: 6px 0;
+        }
+        
+        .content-area blockquote {
+            margin: 15px 0;
+            padding: 10px 15px;
+            background: #f8f9fa;
+            border-left: 4px solid #007bff;
+            color: #666;
+            font-style: italic;
+        }
+        
+        .content-area code {
+            background: #f1f3f4;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            color: #d63384;
+            word-wrap: break-word;
+        }
+        
+        .content-area pre {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 6px;
+            overflow-x: auto;
+            margin: 15px 0;
+            border: 1px solid #e9ecef;
+        }
+        
+        .content-area pre code {
+            background: none;
+            padding: 0;
+            color: #333;
+        }
+        
+        .content-area table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+            font-size: 14px;
+        }
+        
+        .content-area th, .content-area td {
+            border: 1px solid #ddd;
+            padding: 8px 12px;
+            text-align: left;
+        }
+        
+        .content-area th {
+            background: #f8f9fa;
+            font-weight: 600;
+        }
+        
+        .content-area strong {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        
+        .content-area em {
+            font-style: italic;
+            color: #555;
+        }
+        
+        .content-area a {
+            color: #007bff;
+            text-decoration: none;
+        }
+        
+        .content-area a:hover {
+            text-decoration: underline;
+        }
+        
+        /* 调试信息样式 */
+        .debug-info {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            z-index: 1000;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>文献阅读页面</h1>
+            <button onclick="goBack()" class="back-btn">返回</button>
+        </header>
+        
+        <div class="reader-content">
+            <div class="content-section">
+                <div class="chinese-section">
+                    <h2>中文翻译</h2>
+                    <div id="chineseContent" class="content-area">
+                        加载中...
+                    </div>
+                </div>
+                
+                <div class="english-section">
+                    <h2>英文原文</h2>
+                    <div id="englishContent" class="content-area">
+                        加载中...
+                    </div>
+                </div>
+            </div>
+            
+            <div class="summary-section">
+                <h2>文献总结</h2>
+                <div id="summaryContent" class="content-area">
+                    加载中...
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 调试信息 -->
+    <div id="debugInfo" class="debug-info"></div>
+    
+    <script>
+        var documentName = "{{.documentName}}";
+        var syncInProgress = false;
+        var debugMode = true; // 开启调试模式
+        
+        // 调试函数
+        function debug(message) {
+            if (debugMode) {
+                console.log(message);
+                var debugDiv = document.getElementById('debugInfo');
+                if (debugDiv) {
+                    debugDiv.style.display = 'block';
+                    debugDiv.innerHTML = message;
+                    setTimeout(function() {
+                        debugDiv.style.display = 'none';
+                    }, 3000);
+                }
+            }
+        }
+        
+        // 加载文献内容
+        function loadDocument() {
+            debug('开始加载文献内容');
+            
+            fetch('/api/document/' + encodeURIComponent(documentName))
+                .then(function(response) {
+                    debug('API响应状态: ' + response.status);
+                    return response.json();
+                })
+                .then(function(data) {
+                    debug('数据加载成功');
+                    
+                    var chineseDiv = document.getElementById('chineseContent');
+                    var englishDiv = document.getElementById('englishContent');
+                    var summaryDiv = document.getElementById('summaryContent');
+                    
+                    chineseDiv.innerHTML = data.chinese ? formatMarkdown(data.chinese) : '暂无中文翻译';
+                    englishDiv.innerHTML = data.english ? formatMarkdown(data.english) : '暂无英文原文';
+                    summaryDiv.innerHTML = data.summary ? formatMarkdown(data.summary) : '暂无文献总结';
+                    
+                    debug('内容渲染完成，准备设置滚动同步');
+                    
+                    // 延迟初始化滚动同步
+                    setTimeout(function() {
+                        setupScrollSync();
+                    }, 1000);
+                })
+                .catch(function(error) {
+                    debug('加载失败: ' + error.message);
+                    showError('网络错误: ' + error.message);
+                });
+        }
+        
+        // 设置滚动同步
+        function setupScrollSync() {
+            var chineseContent = document.getElementById('chineseContent');
+            var englishContent = document.getElementById('englishContent');
+            
+            debug('设置滚动同步');
+            
+            if (!chineseContent || !englishContent) {
+                debug('元素未找到');
+                return;
+            }
+            
+            debug('中文高度: ' + chineseContent.scrollHeight + ', 英文高度: ' + englishContent.scrollHeight);
+            
+            // 中文滚动同步英文
+            chineseContent.onscroll = function() {
+                if (syncInProgress) return;
+                
+                syncInProgress = true;
+                debug('中文滚动同步');
+                
+                var chineseScrollTop = this.scrollTop;
+                var chineseScrollHeight = this.scrollHeight - this.clientHeight;
+                
+                if (chineseScrollHeight > 0) {
+                    var scrollRatio = chineseScrollTop / chineseScrollHeight;
+                    var englishScrollHeight = englishContent.scrollHeight - englishContent.clientHeight;
+                    var targetScroll = scrollRatio * englishScrollHeight;
+                    
+                    englishContent.scrollTop = targetScroll;
+                }
+                
+                setTimeout(function() {
+                    syncInProgress = false;
+                }, 100);
+            };
+            
+            // 英文滚动同步中文
+            englishContent.onscroll = function() {
+                if (syncInProgress) return;
+                
+                syncInProgress = true;
+                debug('英文滚动同步');
+                
+                var englishScrollTop = this.scrollTop;
+                var englishScrollHeight = this.scrollHeight - this.clientHeight;
+                
+                if (englishScrollHeight > 0) {
+                    var scrollRatio = englishScrollTop / englishScrollHeight;
+                    var chineseScrollHeight = chineseContent.scrollHeight - chineseContent.clientHeight;
+                    var targetScroll = scrollRatio * chineseScrollHeight;
+                    
+                    chineseContent.scrollTop = targetScroll;
+                }
+                
+                setTimeout(function() {
+                    syncInProgress = false;
+                }, 100);
+            };
+            
+            debug('滚动同步设置完成');
+        }
+        
+        // 强化的Markdown渲染函数 - 不依赖外部库
+        function formatMarkdown(text) {
+            if (!text) return '';
+            
+            debug('开始渲染Markdown，长度: ' + text.length);
+            
+            try {
+                var html = text
+                    // 处理标题
+                    .replace(/^### (.*$)/gim, '<h3>$1</h3>')
+                    .replace(/^## (.*$)/gim, '<h2>$1</h2>')
+                    .replace(/^# (.*$)/gim, '<h1>$1</h1>')
+                    // 处理粗体和斜体
+                    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                    // 处理代码块
+                    .replace(/```[\s\S]*?```/g, function(match) {
+                        var code = match.replace(/```/g, '').trim();
+                        return '<pre><code>' + code + '</code></pre>';
+                    })
+                    .replace(/`([^`]+)`/g, '<code>$1</code>')
+                    // 处理链接
+                    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
+                    // 处理列表项
+                    .replace(/^\* (.+$)/gim, '<li>$1</li>')
+                    .replace(/^- (.+$)/gim, '<li>$1</li>')
+                    .replace(/^\d+\. (.+$)/gim, '<li>$1</li>')
+                    // 处理引用
+                    .replace(/^> (.+$)/gim, '<blockquote>$1</blockquote>');
+                
+                // 处理段落
+                var paragraphs = html.split('\n\n');
+                var result = '';
+                
+                for (var i = 0; i < paragraphs.length; i++) {
+                    var paragraph = paragraphs[i].trim();
+                    if (!paragraph) continue;
+                    
+                    // 如果已经是HTML标签，直接使用
+                    if (paragraph.match(/^<(h[1-6]|li|blockquote|pre|table)/)) {
+                        result += paragraph + '\n';
+                    } else {
+                        // 否则包装为段落
+                        result += '<p>' + paragraph.replace(/\n/g, '<br>') + '</p>\n';
+                    }
+                }
+                
+                debug('Markdown渲染完成');
+                return result;
+                
+            } catch (error) {
+                debug('渲染错误: ' + error.message);
+                // 最简单的fallback
+                return '<p>' + text.replace(/\n/g, '<br>') + '</p>';
+            }
+        }
+        
+        function showError(message) {
+            document.getElementById('chineseContent').innerHTML = '<p style="color: red;">' + message + '</p>';
+            document.getElementById('englishContent').innerHTML = '<p style="color: red;">' + message + '</p>';
+            document.getElementById('summaryContent').innerHTML = '<p style="color: red;">' + message + '</p>';
+        }
+        
+        function goBack() {
+            window.history.back();
+        }
+        
+        // 页面加载时获取文献内容
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', loadDocument);
+        } else {
+            loadDocument();
+        }
+        
+        // 双击调试信息切换调试模式
+        document.addEventListener('dblclick', function() {
+            debugMode = !debugMode;
+            debug('调试模式: ' + (debugMode ? '开启' : '关闭'));
+        });
+    </script>
+</body>
+</html>
